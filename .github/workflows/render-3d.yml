@@ -1,0 +1,58 @@
+name: Render 3D Kunci Laci
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx tsx --tsconfig src/videos/03_kunci_laci/tsconfig.json src/engine/check/gates.ts
+  render-chunk:
+    needs: gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {chunk: 0, start: 0, end: 278}
+          - {chunk: 1, start: 279, end: 557}
+          - {chunk: 2, start: 558, end: 836}
+          - {chunk: 3, start: 837, end: 1115}
+          - {chunk: 4, start: 1116, end: 1394}
+          - {chunk: 5, start: 1395, end: 1673}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx remotion render Video out/chunk-${{ matrix.chunk }}.mp4 --frames=${{ matrix.start }}-${{ matrix.end }}
+        env:
+          VIDEO: 03_kunci_laci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: out/chunk-${{ matrix.chunk }}.mp4
+  stitch:
+    needs: render-chunk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+      - run: |
+          mkdir -p out
+          cd chunks
+          printf "file 'chunk-0/chunk-0.mp4'\nfile 'chunk-1/chunk-1.mp4'\nfile 'chunk-2/chunk-2.mp4'\nfile 'chunk-3/chunk-3.mp4'\nfile 'chunk-4/chunk-4.mp4'\nfile 'chunk-5/chunk-5.mp4'\n" > concat.txt
+          ffmpeg -f concat -safe 0 -i concat.txt -c copy ../out/kunci-laci-3d.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: animasi-kunci-laci-3d-mp4
+          path: out/kunci-laci-3d.mp4
